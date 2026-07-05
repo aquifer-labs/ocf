@@ -36,7 +36,7 @@ except ImportError:  # pragma: no cover - environment guard
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = ROOT / "schema"
 CONFORMANCE = ROOT / "conformance"
-KINDS = ("manifest", "schema", "snapshot", "qualify")
+KINDS = ("manifest", "schema", "snapshot", "qualify", "receipts")
 
 format_checker = FormatChecker()
 
@@ -118,6 +118,91 @@ def invariant_errors(manifest: dict, schema: dict, snapshot: dict) -> list[str]:
     return errors
 
 
+_BUDGET_DIMENSIONS = (
+    ("max_tokens", "tokens"),
+    ("max_tool_calls", "tool_calls"),
+    ("max_wall_time_ms", "wall_time_ms"),
+    ("max_cost_usd", "cost_usd"),
+)
+
+
+def receipt_invariant_errors(records: list[dict]) -> list[str]:
+    """Cross-record semantic invariants from SPEC section 5 (Lifecycle Receipts)."""
+    errors: list[str] = []
+    spawns: dict[str, dict] = {}
+    returns_by_spawn: dict[str, str] = {}
+    for record in records:
+        receipt_id = record.get("receipt_id")
+        if record.get("kind") == "spawn" and isinstance(receipt_id, str):
+            if receipt_id in spawns:
+                errors.append(f"duplicate spawn receipt_id {receipt_id!r}")
+            spawns[receipt_id] = record
+    for record in records:
+        if record.get("kind") != "return":
+            continue
+        spawn_ref = record.get("spawn_ref")
+        if spawn_ref not in spawns:
+            errors.append(
+                f"return {record.get('receipt_id')!r} references unknown spawn {spawn_ref!r}"
+            )
+            continue
+        if spawn_ref in returns_by_spawn:
+            errors.append(
+                f"spawn {spawn_ref!r} has more than one return receipt "
+                "(exactly one return per spawn)"
+            )
+        returns_by_spawn[spawn_ref] = record.get("receipt_id", "")
+        budget = spawns[spawn_ref].get("budget", {})
+        consumed = record.get("consumed", {})
+        overran = record.get("stop_reason", "").startswith("budget_")
+        for max_key, used_key in _BUDGET_DIMENSIONS:
+            limit = budget.get(max_key)
+            used = consumed.get(used_key, consumed.get(max_key))
+            if limit is None or used is None or overran:
+                continue
+            if used > limit:
+                errors.append(
+                    f"return for spawn {spawn_ref!r} consumed {used_key}={used} over "
+                    f"budget {max_key}={limit} without a budget-typed stop_reason"
+                )
+    for spawn_id, spawn in spawns.items():
+        parent_id = spawn.get("parent")
+        parent = spawns.get(parent_id) if isinstance(parent_id, str) else None
+        if parent is None:
+            continue
+        parent_budget = parent.get("budget", {})
+        for max_key, _ in _BUDGET_DIMENSIONS:
+            limit = parent_budget.get(max_key)
+            if limit is None:
+                continue
+            sibling_sum = sum(
+                s.get("budget", {}).get(max_key, 0)
+                for s in spawns.values()
+                if s.get("parent") == parent_id
+                and s.get("budget", {}).get(max_key) is not None
+            )
+            if sibling_sum > limit:
+                errors.append(
+                    f"children of {parent_id!r} declare {max_key}={sibling_sum} "
+                    f"over the parent budget {limit} (sum(children) must fit the parent)"
+                )
+                break
+    return errors
+
+
+def _jsonl_records(path: Path, kind: str, errors: list[str]) -> list[dict]:
+    records: list[dict] = []
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line:
+            continue
+        record = json.loads(line)
+        errors += [f"{kind} L{lineno}: {m}" for m in schema_errors(kind, record)]
+        if isinstance(record, dict):
+            records.append(record)
+    return records
+
+
 def bundle_errors(path: Path) -> list[str]:
     """Every schema + invariant error for an OCF bundle directory."""
     errors: list[str] = []
@@ -129,12 +214,11 @@ def bundle_errors(path: Path) -> list[str]:
     errors += [f"snapshot: {m}" for m in schema_errors("snapshot", snapshot)]
     qualify = path / "qualify.jsonl"
     if qualify.exists():
-        for lineno, line in enumerate(qualify.read_text(encoding="utf-8").splitlines(), 1):
-            line = line.strip()
-            if not line:
-                continue
-            record = json.loads(line)
-            errors += [f"qualify L{lineno}: {m}" for m in schema_errors("qualify", record)]
+        _jsonl_records(qualify, "qualify", errors)
+    receipts = path / "receipts.jsonl"
+    if receipts.exists():
+        records = _jsonl_records(receipts, "receipts", errors)
+        errors += [f"receipts: {m}" for m in receipt_invariant_errors(records)]
     if isinstance(manifest, dict) and isinstance(schema, dict) and isinstance(snapshot, dict):
         errors += [f"invariant: {m}" for m in invariant_errors(manifest, schema, snapshot)]
     return errors

@@ -38,7 +38,7 @@ hard-state layer. It is a portable format for governed state beneath the message
 replacement for MCP, A2A, ACP, or similar protocols. Those protocols can expose, move, or operate on an
 OCF bundle; OCF defines the inspectable state payload they do not standardize.
 
-## Three layers
+## Four layers
 
 1. **Schema Declaration** (`schema.json`) — the typed slot contract + budget + eviction policy, so a
    runtime can check compatibility **before** it imports.
@@ -46,6 +46,9 @@ OCF bundle; OCF defines the inspectable state payload they do not standardize.
    entries with tokens, score, and timestamp.
 3. **Qualify Log** (`qualify.jsonl`) — append-only admit/reject decisions with reasons. The part
    nobody else ships.
+4. **Lifecycle Receipts** (`receipts.jsonl`, optional) — spawn/return receipts for subagents:
+   budget envelopes that compose down the agent tree, stop reasons, and the distillation-gate
+   decision on what came back. The parent↔child membrane, governed.
 
 A bundle is a small, human-readable directory. See [`SPEC.md`](SPEC.md) and
 [`examples/minimal.ocf/`](examples/minimal.ocf/).

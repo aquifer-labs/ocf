@@ -32,6 +32,7 @@ An OCF bundle is a directory:
   schema.json       # required — the typed slot contract (the ACC S_CCS)
   snapshot.json     # required — the committed working state
   qualify.jsonl     # optional — admit/reject governance log
+  receipts.jsonl    # optional — subagent lifecycle receipts (spawn / return)
 ```
 
 JSON Schemas for each file live in [`schema/`](schema/).
@@ -177,6 +178,72 @@ rejected** decisions, so an importer trusts the right thing and can see what was
 The qualify log records **admission and removal alike** — every decay-driven archive, supersession, and
 eviction is appended with its `decision` and `reason`, so *forgetting is as explainable and portable as
 remembering*. A runtime SHOULD never silently drop a committed unit without a qualify entry.
+
+## 5. Lifecycle Receipts — `receipts.jsonl`
+
+The qualify log governs what enters one agent's context. `receipts.jsonl` governs the **membrane
+between a parent loop and its subagents** — the layer every orchestrator leaves as freeform prose:
+what a child received, what it was allowed to spend, why it stopped, and what came back. One JSON
+object per line, appended in order, two record kinds.
+
+A **spawn receipt** is written *before* the child starts; a child without a spawn receipt does not
+run (fail-closed). A **return receipt** is terminal; spawn acknowledgment and completion are
+distinct events (*ack ≠ completion*) — only a return receipt carries a `stop_reason`.
+
+### Spawn record
+
+| field | type | req | notes |
+|---|---|:--:|---|
+| `kind` | string | ✓ | `spawn` |
+| `receipt_id` | string | ✓ | run-scoped, monotonic (e.g. `rc_<run>_<seq>`) |
+| `ts` | date-time | ✓ |  |
+| `parent` | string | ✓ | `receipt_id` of the parent's spawn record, or `root` |
+| `role` | string |  | e.g. `worker`, `reviewer`, `judge` |
+| `harness` | string |  | e.g. `claude-code`, `codex`, `opencode` |
+| `model` | string |  | resolved model id |
+| `task_boundary` | string | ✓ | one-sentence contract of what the child owns |
+| `budget` | object | ✓ | envelope: `{ max_tokens?, max_tool_calls?, max_wall_time_ms?, max_cost_usd? }` — at least one dimension |
+| `tool_allowlist` | string[] |  | tools the child may call; arity counts against the parent's tool budget |
+| `schema_hash` | string |  | pins the return-payload schema the child must satisfy |
+
+### Return record
+
+| field | type | req | notes |
+|---|---|:--:|---|
+| `kind` | string | ✓ | `return` |
+| `receipt_id` | string | ✓ | run-scoped, monotonic |
+| `ts` | date-time | ✓ |  |
+| `spawn_ref` | string | ✓ | `receipt_id` of the spawn record; exactly one return per spawn |
+| `stop_reason` | string | ✓ | `done` \| `budget_tokens` \| `budget_tool_calls` \| `budget_time` \| `budget_cost` \| `gate_rejected` \| `error` \| `killed` |
+| `consumed` | object | ✓ | actuals in the same dimensions as the spawn `budget` |
+| `distilled` | object |  | `{ tokens, ref }` — what the parent actually received |
+| `trace_ref` | string |  | the child's full trace, addressable — never inlined into the parent |
+| `gate` | object |  | distillation-gate decision: `{ admitted, reason? }` — typed, never silent |
+
+### Budget composition
+
+- **Fail-closed entry condition.** A declared budget envelope is what *authorizes* autonomous
+  execution; a runtime MUST NOT start a child whose spawn record or budget is missing.
+- **Composition down the tree.** For every dimension both declare, the sum of the children's
+  budgets MUST NOT exceed the parent's budget: `Σ child.budget[d] ≤ parent.budget[d]`.
+- **Reconciliation.** `consumed` SHOULD NOT exceed the spawn budget in any dimension; a runtime
+  that lets a child overrun MUST still record the true `consumed` and a budget-typed
+  `stop_reason` — the receipt reports reality, not the plan.
+- **Tool-arity is a budget.** `tool_allowlist` length is a governed dimension like tokens; parents
+  allocate tool slots downward the same way.
+
+### Distillation
+
+The parent sees the **distilled** result by default; the child's full trace stays addressable via
+`trace_ref` (a context firewall). The gate decision that admitted or rejected the distilled result
+into the parent's context is recorded on the return record — and when the parent commits it, that
+admission also appears in the parent's own `qualify.jsonl`, closing the loop between the fleet
+layer and the context layer.
+
+### Reference implementation
+
+[OpenHavn](https://github.com/aquifer-labs/openhavn) — the fleet governor that writes and enforces
+these receipts, embedding Artesian as the per-loop context governor.
 
 ## Aging, decay & eviction
 
