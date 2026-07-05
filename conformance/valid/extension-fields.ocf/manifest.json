@@ -1,0 +1,8 @@
+{
+  "ocf_version": "0.2",
+  "agent_id": "conformance-extension",
+  "created": "2026-07-05T00:00:00Z",
+  "unit_source": "inline",
+  "x_producer_build": "demo-1.4.2",
+  "x_export_reason": "permissive-consumption fixture"
+}

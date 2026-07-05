@@ -1,0 +1,17 @@
+{
+  "budget_tokens": 1024,
+  "token_count": 9,
+  "saturation": 0.0088,
+  "entries": [
+    {
+      "id": "e1",
+      "slot": "decision",
+      "content": "consumers must tolerate unknown fields on any object",
+      "tokens": 9,
+      "score": 0.9,
+      "committed_at": "2026-07-05T00:00:30Z",
+      "x_confidence_band": "high",
+      "x_source_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

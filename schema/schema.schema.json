@@ -15,11 +15,11 @@
           "name": { "type": "string" },
           "description": { "type": "string" }
         },
-        "additionalProperties": false
+        "additionalProperties": true
       }
     },
     "budget_tokens": { "type": "integer", "minimum": 1 },
     "eviction": { "type": "string", "enum": ["lowest-score", "oldest", "manual"] }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

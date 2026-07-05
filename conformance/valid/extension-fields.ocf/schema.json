@@ -1,0 +1,12 @@
+{
+  "ocf_version": "0.2",
+  "slots": [
+    {
+      "name": "decision",
+      "x_render_hint": "table"
+    }
+  ],
+  "budget_tokens": 1024,
+  "eviction": "oldest",
+  "x_schema_origin": "conformance"
+}

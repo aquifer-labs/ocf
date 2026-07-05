@@ -50,9 +50,9 @@
           "retrieval_strength": { "type": "number", "minimum": 0 },
           "state": { "type": "string", "enum": ["active", "archived"] }
         },
-        "additionalProperties": false
+        "additionalProperties": true
       }
     }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

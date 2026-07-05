@@ -226,6 +226,22 @@ Run dreams on a schedule (e.g. nightly), on demand, or at a compaction boundary.
   re-qualifying.
 - `qualify.jsonl` is advisory: it explains the snapshot but is not required to reconstruct it.
 
+### Permissive consumption
+
+OCF follows the same consumption discipline that keeps knowledge-bundle formats interoperable
+(cf. OKF's conformance rules): producers may extend, consumers must tolerate.
+
+- A consumer MUST NOT reject a bundle because an object carries **unknown fields** — unknown keys in
+  `manifest.json`, `schema.json`, snapshot entries, or qualify records are preserved when re-writing
+  and ignored otherwise.
+- A consumer MUST NOT reject a bundle because a snapshot entry's `slot` is not in its own preferred
+  slot set, as long as the slot is declared in the bundle's `schema.json`.
+- A consumer MUST accept any bundle with the same **major** `ocf_version`; minor additions are
+  always additive and optional.
+- The only hard failures are structural: a missing required file, a required field absent, a
+  snapshot that violates its own declared budget, or two current committed entries for one
+  `(effective namespace, id)`.
+
 ## Cross-agent session handoff
 
 OCF's reason to exist is *resume rather than re-retrieve* — and the sharpest case is **resuming on a
@@ -290,6 +306,13 @@ operator's edits to `schema.json` / `snapshot.json` as authoritative on the next
 - **ACC / CCS** — Bousetouane, *AI Agents Need Memory Control Over More Context*
   ([arXiv:2601.11653](https://arxiv.org/abs/2601.11653)). The algorithm OCF serializes; OCF is its
   portable on-disk form.
+- **Always-on agent state, six axes** — the persistent-state survey
+  ([arXiv:2606.30306](https://arxiv.org/abs/2606.30306)) evaluates any unit of agent state along
+  *Authority, Scope, Mutability, Provenance, Recoverability, Actionability*. OCF covers them as:
+  Authority — `author_id` + the optimistic-lock rule; Scope — `namespace` + `access_list`;
+  Mutability — `version` + logged `merge`/`supersede`; Provenance — `unit_ref` + `qualify.jsonl`;
+  Recoverability — soft-archive before delete + bundle-level resume; Actionability — the bounded
+  snapshot itself (state an agent acts *from*, not an archive it searches).
 - **Working-memory models** — *ClawVM* (harness-managed virtual memory, typed pages) and *AMV-L*
   (value-driven lifecycle tiers) formalize the bounded working set, but ship no portable format.
 - **Portable Agent Memory** ([arXiv:2605.11032](https://arxiv.org/abs/2605.11032)) — a five-component

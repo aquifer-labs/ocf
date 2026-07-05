@@ -28,8 +28,8 @@
         "user_id": { "type": "string", "description": "owning user / tenant" },
         "handed_off_from": { "type": "string", "description": "agent_id of the runtime that last committed this bundle" }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

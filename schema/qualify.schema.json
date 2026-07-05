@@ -22,5 +22,5 @@
     "score": { "type": "number" },
     "reason": { "type": "string" }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }
