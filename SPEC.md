@@ -217,8 +217,21 @@ distinct events (*ack ≠ completion*) — only a return receipt carries a `stop
 | `stop_reason` | string | ✓ | `done` \| `budget_tokens` \| `budget_tool_calls` \| `budget_time` \| `budget_cost` \| `gate_rejected` \| `error` \| `killed` |
 | `consumed` | object | ✓ | actuals in the same dimensions as the spawn `budget` |
 | `distilled` | object |  | `{ tokens, ref }` — what the parent actually received |
+| `artifacts` | object[] |  | typed payloads the child returned, ACP-shaped parts (see below) |
 | `trace_ref` | string |  | the child's full trace, addressable — never inlined into the parent |
 | `gate` | object |  | distillation-gate decision: `{ admitted, reason? }` — typed, never silent |
+
+Each artifact mirrors the [ACP](https://agentcommunicationprotocol.dev) message-part model, so a
+receipt can carry code, diffs, and structured data without wrapping them in prose:
+
+| field | type | req | notes |
+|---|---|:--:|---|
+| `name` | string | ✓ | what promotes a part to an artifact (per ACP) |
+| `content_type` | string | ✓ | RFC 6838 MIME type, e.g. `text/x-diff`, `application/json` |
+| `content` | string |  | inline payload — exactly one of `content` / `content_url` |
+| `content_url` | string |  | addressable payload — exactly one of `content` / `content_url` |
+| `content_encoding` | string |  | `plain` (default) \| `base64` |
+| `metadata` | object |  |  |
 
 ### Budget composition
 
@@ -239,6 +252,36 @@ The parent sees the **distilled** result by default; the child's full trace stay
 into the parent's context is recorded on the return record — and when the parent commits it, that
 admission also appears in the parent's own `qualify.jsonl`, closing the loop between the fleet
 layer and the context layer.
+
+Gate decisions SHOULD rest on deterministic validation (schema conformance, budget arithmetic,
+verifiable checks) or explicit human escalation — **not** on multi-model agreement alone:
+correlated model errors make ensemble consensus look like confidence when it is not
+("Consensus is Not Verification", [arXiv:2603.06612](https://arxiv.org/abs/2603.06612)).
+
+### Carrying receipts over agent protocols
+
+OCF is a governance layer over existing agent protocols, not a new wire protocol. Over
+[A2A](https://a2a-protocol.org), a runtime advertises receipt support as a standard opt-in
+extension in `AgentCard.capabilities.extensions`:
+
+```json
+{
+  "uri": "https://aquifer-labs.github.io/ocf/extensions/receipts/v1",
+  "description": "OCF lifecycle receipts: spawn/return records, budget envelopes, distillation-gate results",
+  "required": false
+}
+```
+
+`required: false` keeps non-OCF-aware A2A clients interoperating unchanged; MCP tools can expose a
+bundle (including `receipts.jsonl`) as a resource. The governance-protocols survey
+([arXiv:2606.31498](https://arxiv.org/abs/2606.31498)) finds audit/replay support across MCP, A2A,
+ACP, ANP, and ERC-8004 to be substrate-inherited at best and concludes that *"agent community
+governance is a missing architectural layer, not a missing feature within existing protocols"* —
+receipts and the qualify log are that layer's state: receipts instantiate **G1 Membership** (a
+spawn record admits a subagent with a role and budget) and **G6 Audit/replay** (append-only
+records enabling deterministic reconstruction); the qualify log instantiates **G4 Dissent
+preservation** (rejected candidates are retained with reasons, never silently dropped) and its
+human review paths **G5 Human escalation**.
 
 ### Reference implementation
 

@@ -53,6 +53,10 @@
             },
             "additionalProperties": true
           },
+          "artifacts": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/artifact" }
+          },
           "trace_ref": { "type": "string" },
           "gate": {
             "type": "object",
@@ -69,6 +73,23 @@
   ],
   "additionalProperties": true,
   "$defs": {
+    "artifact": {
+      "type": "object",
+      "required": ["name", "content_type"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "content_type": { "type": "string", "minLength": 1 },
+        "content": { "type": "string" },
+        "content_url": { "type": "string" },
+        "content_encoding": { "enum": ["plain", "base64"] },
+        "metadata": { "type": "object" }
+      },
+      "oneOf": [
+        { "required": ["content"], "not": { "required": ["content_url"] } },
+        { "required": ["content_url"], "not": { "required": ["content"] } }
+      ],
+      "additionalProperties": true
+    },
     "envelope": {
       "type": "object",
       "minProperties": 1,
