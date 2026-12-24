@@ -47,6 +47,7 @@ JSON Schemas for each file live in [`schema/`](schema/).
 | `default_namespace` | string |  | namespace/project inherited by entries that omit `namespace`; default `shared` |
 | `unit_source` | string | ✓ | `inline`, or the unit layer referenced: `pam` / `amp` / `oamp` / `artesian` / `files` |
 | `unit_refs` | string[] |  | references into the unit store (when not `inline`) |
+| `receipts_finalized` | boolean |  | `true` declares a completed receipt run. Default `false` permits pending returns. |
 | `session` | object |  | optional work-session identity for cross-agent handoff — `{ session_id, task_id, user_id, handed_off_from }` (see [Cross-agent session handoff](#cross-agent-session-handoff)) |
 
 ## 2. Schema Declaration — `schema.json`
@@ -68,7 +69,7 @@ The bounded, schema-governed committed state. Each entry is one committed unit, 
 | field | type | req | notes |
 |---|---|:--:|---|
 | `budget_tokens` | integer | ✓ | must match the schema |
-| `token_count` | integer | ✓ | sum of entry tokens |
+| `token_count` | integer | ✓ | sum of entry tokens, at most `budget_tokens` |
 | `saturation` | number |  | `token_count / budget_tokens` |
 | `entries[]` | object | ✓ | committed entries |
 
@@ -154,6 +155,12 @@ If another writer read version `2` and tries to overwrite this record, the stale
 }
 ```
 
+### Strict boundary-isolation profile
+
+A runtime using this profile MUST limit recall and hydration to entries allowed by both the
+default visibility rules (`N ∪ shared` plus `access_list`) and the local host's resolved scope
+(`ResolvedScope`). A receiving host applies its own resolved scope during handoff.
+
 ## 4. Qualify Log — `qualify.jsonl`
 
 One JSON object per line, appended in order — the governance trail. It records **admitted and
@@ -190,6 +197,11 @@ A **spawn receipt** is written *before* the child starts; a child without a spaw
 run (fail-closed). A **return receipt** is terminal; spawn acknowledgment and completion are
 distinct events (*ack ≠ completion*) — only a return receipt carries a `stop_reason`.
 
+Each `receipt_id` MUST be unique across both record kinds within the run. A spawn's `parent`
+MUST be `root` or refer to a spawn receipt in the same log. A return MUST appear after its spawn in
+log order. Each spawn may have at most one return, and each MUST have exactly one when
+`manifest.receipts_finalized` is `true`. Live runs may contain spawns awaiting a return.
+
 ### Spawn record
 
 | field | type | req | notes |
@@ -213,7 +225,7 @@ distinct events (*ack ≠ completion*) — only a return receipt carries a `stop
 | `kind` | string | ✓ | `return` |
 | `receipt_id` | string | ✓ | run-scoped, monotonic |
 | `ts` | date-time | ✓ |  |
-| `spawn_ref` | string | ✓ | `receipt_id` of the spawn record; exactly one return per spawn |
+| `spawn_ref` | string | ✓ | `receipt_id` of the preceding spawn record |
 | `stop_reason` | string | ✓ | `done` \| `budget_tokens` \| `budget_tool_calls` \| `budget_time` \| `budget_cost` \| `gate_rejected` \| `error` \| `killed` |
 | `consumed` | object | ✓ | actuals in the same dimensions as the spawn `budget` |
 | `distilled` | object |  | `{ tokens, ref }` — what the parent actually received |
@@ -348,9 +360,9 @@ OCF follows the same consumption discipline that keeps knowledge-bundle formats 
   slot set, as long as the slot is declared in the bundle's `schema.json`.
 - A consumer MUST accept any bundle with the same **major** `ocf_version`; minor additions are
   always additive and optional.
-- The only hard failures are structural: a missing required file, a required field absent, a
-  snapshot that violates its own declared budget, or two current committed entries for one
-  `(effective namespace, id)`.
+- Consumers MAY reject structural violations and failures of the semantic invariants, such as a
+  snapshot that exceeds its declared budget, conflicting current entries, or invalid lifecycle
+  receipts.
 
 ## Cross-agent session handoff
 
@@ -393,6 +405,19 @@ writes through its own tenancy.
 
 A runtime that cannot satisfy `schema.json` (incompatible slots / budget) MAY refuse the resume rather
 than silently degrade.
+
+### Optional progress metadata
+
+A producer MAY carry governor state across handoff in `manifest.session.progress`. The object and
+its fields are optional v0.2 extensions:
+
+- `compaction_epoch` is a non-negative integer starting at zero and advancing once per completed
+  compaction within the addressed session and task.
+- `no_progress_epochs` is the count of consecutive completed epochs without progress, as judged by
+  the producer. It resets to zero when progress is observed.
+
+A receiving governor MAY use those counts when resuming livelock detection. Consumers without
+extension support ignore the metadata and preserve it when rewriting the bundle.
 
 ### Reference implementation
 

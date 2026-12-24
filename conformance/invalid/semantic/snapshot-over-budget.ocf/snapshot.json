@@ -1,0 +1,22 @@
+{
+  "budget_tokens": 22,
+  "token_count": 23,
+  "entries": [
+    {
+      "id": "s1",
+      "slot": "decision",
+      "content": "Keep the existing interface",
+      "tokens": 11,
+      "score": 1,
+      "committed_at": "2026-07-05T22:00:00Z"
+    },
+    {
+      "id": "s2",
+      "slot": "decision",
+      "content": "Verify the report before release",
+      "tokens": 12,
+      "score": 1,
+      "committed_at": "2026-07-05T22:00:00Z"
+    }
+  ]
+}

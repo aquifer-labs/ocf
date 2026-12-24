@@ -80,7 +80,9 @@ def invariant_errors(manifest: dict, schema: dict, snapshot: dict) -> list[str]:
     """Cross-file semantic invariants from SPEC sections 2-3."""
     errors: list[str] = []
     slot_names = {slot.get("name") for slot in schema.get("slots", [])}
-    if snapshot.get("budget_tokens") != schema.get("budget_tokens"):
+    snapshot_budget = snapshot["budget_tokens"]
+    schema_budget = schema["budget_tokens"]
+    if snapshot_budget != schema_budget:
         errors.append("snapshot.budget_tokens must match schema.budget_tokens")
     entries = snapshot.get("entries", [])
     total = sum(entry.get("tokens", 0) for entry in entries)
@@ -88,6 +90,8 @@ def invariant_errors(manifest: dict, schema: dict, snapshot: dict) -> list[str]:
         errors.append(
             f"token_count {snapshot.get('token_count')} != sum(entry.tokens) {total}"
         )
+    if total > snapshot_budget:
+        errors.append(f"sum(entry.tokens) {total} exceeds budget_tokens {snapshot_budget}")
     for entry in entries:
         if entry.get("slot") not in slot_names:
             errors.append(
@@ -108,9 +112,8 @@ def invariant_errors(manifest: dict, schema: dict, snapshot: dict) -> list[str]:
         else:
             seen_records.add(key)
     saturation = snapshot.get("saturation")
-    budget = schema.get("budget_tokens")
-    if saturation is not None and isinstance(budget, int) and budget > 0:
-        expected = total / budget
+    if saturation is not None:
+        expected = total / schema_budget
         if abs(saturation - expected) > 0.01:
             errors.append(
                 f"saturation {saturation} != token_count/budget_tokens {expected:.4f}"
@@ -126,32 +129,37 @@ _BUDGET_DIMENSIONS = (
 )
 
 
-def receipt_invariant_errors(records: list[dict]) -> list[str]:
+def receipt_invariant_errors(records: list[dict], *, finalized: bool = False) -> list[str]:
     """Cross-record semantic invariants from SPEC section 5 (Lifecycle Receipts)."""
     errors: list[str] = []
+    receipt_positions: dict[str, int] = {}
     spawns: dict[str, dict] = {}
-    returns_by_spawn: dict[str, str] = {}
-    for record in records:
-        receipt_id = record.get("receipt_id")
-        if record.get("kind") == "spawn" and isinstance(receipt_id, str):
-            if receipt_id in spawns:
-                errors.append(f"duplicate spawn receipt_id {receipt_id!r}")
+    returned_spawns: set[str] = set()
+    for position, record in enumerate(records):
+        receipt_id = record["receipt_id"]
+        if receipt_id in receipt_positions:
+            errors.append(f"duplicate receipt_id {receipt_id!r}")
+            continue
+        receipt_positions[receipt_id] = position
+        if record["kind"] == "spawn":
             spawns[receipt_id] = record
-    for record in records:
-        if record.get("kind") != "return":
+    for position, record in enumerate(records):
+        if record["kind"] != "return":
             continue
-        spawn_ref = record.get("spawn_ref")
+        spawn_ref = record["spawn_ref"]
+        receipt_id = record["receipt_id"]
         if spawn_ref not in spawns:
-            errors.append(
-                f"return {record.get('receipt_id')!r} references unknown spawn {spawn_ref!r}"
-            )
+            errors.append(f"return {receipt_id!r} references unknown spawn {spawn_ref!r}")
             continue
-        if spawn_ref in returns_by_spawn:
+        if position <= receipt_positions[spawn_ref]:
+            errors.append(f"return {receipt_id!r} must appear after spawn {spawn_ref!r}")
+            continue
+        if spawn_ref in returned_spawns:
             errors.append(
                 f"spawn {spawn_ref!r} has more than one return receipt "
                 "(exactly one return per spawn)"
             )
-        returns_by_spawn[spawn_ref] = record.get("receipt_id", "")
+        returned_spawns.add(spawn_ref)
         budget = spawns[spawn_ref].get("budget", {})
         consumed = record.get("consumed", {})
         overran = record.get("stop_reason", "").startswith("budget_")
@@ -166,9 +174,14 @@ def receipt_invariant_errors(records: list[dict]) -> list[str]:
                     f"budget {max_key}={limit} without a budget-typed stop_reason"
                 )
     for spawn_id, spawn in spawns.items():
+        if finalized and spawn_id not in returned_spawns:
+            errors.append(f"finalized run is missing a return for spawn {spawn_id!r}")
         parent_id = spawn.get("parent")
-        parent = spawns.get(parent_id) if isinstance(parent_id, str) else None
+        if parent_id in (None, "root"):
+            continue
+        parent = spawns.get(parent_id)
         if parent is None:
+            errors.append(f"spawn {spawn_id!r} references unknown parent spawn {parent_id!r}")
             continue
         parent_budget = parent.get("budget", {})
         for max_key, _ in _BUDGET_DIMENSIONS:
@@ -204,7 +217,7 @@ def _jsonl_records(path: Path, kind: str, errors: list[str]) -> list[dict]:
 
 
 def bundle_errors(path: Path) -> list[str]:
-    """Every schema + invariant error for an OCF bundle directory."""
+    """Validate bundle structure before checking semantic invariants."""
     errors: list[str] = []
     manifest = load_json(path / "manifest.json")
     schema = load_json(path / "schema.json")
@@ -216,11 +229,12 @@ def bundle_errors(path: Path) -> list[str]:
     if qualify.exists():
         _jsonl_records(qualify, "qualify", errors)
     receipts = path / "receipts.jsonl"
-    if receipts.exists():
-        records = _jsonl_records(receipts, "receipts", errors)
-        errors += [f"receipts: {m}" for m in receipt_invariant_errors(records)]
-    if isinstance(manifest, dict) and isinstance(schema, dict) and isinstance(snapshot, dict):
-        errors += [f"invariant: {m}" for m in invariant_errors(manifest, schema, snapshot)]
+    records = _jsonl_records(receipts, "receipts", errors) if receipts.exists() else []
+    if errors:
+        return errors
+    errors += [f"invariant: {m}" for m in invariant_errors(manifest, schema, snapshot)]
+    finalized = manifest.get("receipts_finalized", False)
+    errors += [f"receipts: {m}" for m in receipt_invariant_errors(records, finalized=finalized)]
     return errors
 
 

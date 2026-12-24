@@ -1,0 +1,1 @@
+duplicate receipt_id 'rc-1'
