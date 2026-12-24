@@ -19,6 +19,7 @@
       "description": "inline | pam | amp | oamp | artesian | files | ..."
     },
     "unit_refs": { "type": "array", "items": { "type": "string" } },
+    "receipts_finalized": { "type": "boolean", "default": false },
     "session": {
       "type": "object",
       "description": "Optional work-session identity for cross-agent handoff. A resumable bundle is addressed by (user_id, session_id, task_id); agent_id changes on handoff and is recorded in handed_off_from.",
