@@ -6,6 +6,11 @@
   "required": ["ocf_version", "created", "unit_source"],
   "properties": {
     "ocf_version": { "type": "string" },
+    "okf_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional Open Knowledge Format (OKF) specification version aligned with this bundle (e.g. \"0.3\")."
+    },
     "agent_id": { "type": "string" },
     "created": { "type": "string", "format": "date-time" },
     "default_namespace": {
@@ -26,6 +31,12 @@
       "properties": {
         "session_id": { "type": "string", "description": "stable id for this work session" },
         "task_id": { "type": "string", "description": "the task being worked" },
+        "task_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^:\\s]+:\\S+$",
+          "description": "Optional canonical work-item key (<provider>:<key>) associated with this session."
+        },
         "user_id": { "type": "string", "description": "owning user / tenant" },
         "handed_off_from": { "type": "string", "description": "agent_id of the runtime that last committed this bundle" }
       },

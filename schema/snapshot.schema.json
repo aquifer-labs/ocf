@@ -48,7 +48,13 @@
           "last_access": { "type": "string", "format": "date-time" },
           "access_count": { "type": "integer", "minimum": 0 },
           "retrieval_strength": { "type": "number", "minimum": 0 },
-          "state": { "type": "string", "enum": ["active", "archived"] }
+          "state": { "type": "string", "enum": ["active", "archived"] },
+          "task_ref": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^:\\s]+:\\S+$",
+            "description": "Optional canonical work-item key (<provider>:<key>) associated with this committed entry."
+          }
         },
         "additionalProperties": true
       }

@@ -1,0 +1,40 @@
+{
+  "budget_tokens": 2048,
+  "token_count": 21,
+  "saturation": 0.0103,
+  "entries": [
+    {
+      "id": "okf-v03-decision",
+      "slot": "decision",
+      "namespace": "project-alpha",
+      "version": 1,
+      "author_id": "alice",
+      "task_ref": "jira:OKDWH-17540",
+      "content": "Align OCF v0.2.1 optional metadata with OKF v0.3.",
+      "tokens": 11,
+      "score": 0.91,
+      "resolution": "full",
+      "unit_ref": "inline://okf-v03-decision",
+      "committed_at": "2026-12-25T00:01:00Z",
+      "x_part_of": ["work-item:jira:OKDWH-17540"],
+      "x_evidenced_by": ["commit:527e81aff55992be21507e97004286789126f88c"],
+      "work_item_key": "jira:OKDWH-17540"
+    },
+    {
+      "id": "local-task-note",
+      "slot": "evidence",
+      "namespace": "project-alpha",
+      "version": 1,
+      "author_id": "alice",
+      "task_ref": "local:T-001",
+      "content": "Keep unknown extension keys preserved across bundle rewrites.",
+      "tokens": 10,
+      "score": 0.84,
+      "resolution": "full",
+      "unit_ref": "inline://local-task-note",
+      "committed_at": "2026-12-25T00:02:00Z",
+      "x_part_of": ["work-item:local:T-001"],
+      "x_evidenced_by": ["spec:ocf/permissive-consumption"]
+    }
+  ]
+}

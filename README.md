@@ -9,7 +9,7 @@ log that explains how it got there — so any runtime (another model, framework,
 
 | Layer | Format | Answers | Reference |
 |---|---|---|---|
-| **OKF** | [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) | what an organization *knows* | knowledge-catalog |
+| **OKF** | Open Knowledge Format v0.3 (`open-knowledge-format @ 527e81af`, see [`SPEC.md`](SPEC.md#prior-art--relationships); catalog ref: [knowledge-catalog](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)) | what an organization *knows* | open-knowledge-format v0.3 |
 | **memory units** | [PAM](https://portable-ai-memory.org) · [AMP](https://github.com/agentmemoryprotocol/agentmemoryprotocol) · [OAMP](https://github.com/deep-thinking-lab/open-agent-memory-protocol) · files | what an agent *has accumulated* | various |
 | **OCF** (this) | Open Cognitive Format | what an agent *holds in force now* | [Artesian](https://github.com/aquifer-labs/artesian) |
 | **MCP** | [Model Context Protocol](https://modelcontextprotocol.io) | what an agent can *do* | many |
@@ -121,5 +121,6 @@ python3 conformance/run.py
 
 ## Status
 
-`v0.2` draft — deliberately minimal. `v0.1` bundles remain valid; omitted multi-writer fields use the
-defaults in the spec. Spec text under CC-BY-4.0; schemas and examples under Apache-2.0.
+`v0.2.1` draft — deliberately minimal and backward-compatible. `v0.2.0` and `v0.1` bundles remain
+valid; omitted multi-writer and v0.2.1 fields (`okf_version`, `task_ref`) use the defaults in the
+spec. Spec text under CC-BY-4.0; schemas and examples under Apache-2.0.

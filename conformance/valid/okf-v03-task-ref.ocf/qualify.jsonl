@@ -1,0 +1,2 @@
+{"ts":"2026-12-25T00:01:00Z","record_id":"okf-v03-decision","namespace":"project-alpha","author_id":"alice","unit_ref":"inline://okf-v03-decision","admitted":true,"decision":"admit","result_version":1,"slot":"decision","score":0.91,"reason":"okf v0.3 alignment decision admitted"}
+{"ts":"2026-12-25T00:02:00Z","record_id":"local-task-note","namespace":"project-alpha","author_id":"alice","unit_ref":"inline://local-task-note","admitted":true,"decision":"admit","result_version":1,"slot":"evidence","score":0.84,"reason":"extension preservation note admitted"}

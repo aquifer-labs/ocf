@@ -1,0 +1,9 @@
+{
+  "ocf_version": "0.2",
+  "slots": [
+    { "name": "decision" },
+    { "name": "evidence" }
+  ],
+  "budget_tokens": 2048,
+  "eviction": "lowest-score"
+}

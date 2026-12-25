@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
-# Open Cognitive Format (OCF) — Specification v0.2
+# Open Cognitive Format (OCF) — Specification v0.2.1
 
 > Every existing format stores facts. None standardizes what an agent holds in force right now — a
 > bounded, schema-governed working set with the governance trail that explains why each entry was
@@ -41,14 +41,15 @@ JSON Schemas for each file live in [`schema/`](schema/).
 
 | field | type | req | notes |
 |---|---|:--:|---|
-| `ocf_version` | string | ✓ | `0.2` for bundles using the multi-writer fields; `0.1` bundles remain valid with defaults; readers accept the same major version |
+| `ocf_version` | string | ✓ | `0.2` for bundles using multi-writer or v0.2.1 optional fields; `0.1` bundles remain valid with defaults; readers accept the same major version |
+| `okf_version` | string |  | optional Open Knowledge Format (OKF) specification version aligned with this bundle (e.g. `0.3`) |
 | `agent_id` | string |  | producer id |
 | `created` | date-time | ✓ | RFC 3339 |
 | `default_namespace` | string |  | namespace/project inherited by entries that omit `namespace`; default `shared` |
 | `unit_source` | string | ✓ | `inline`, or the unit layer referenced: `pam` / `amp` / `oamp` / `artesian` / `files` |
 | `unit_refs` | string[] |  | references into the unit store (when not `inline`) |
 | `receipts_finalized` | boolean |  | `true` declares a completed receipt run. Default `false` permits pending returns. |
-| `session` | object |  | optional work-session identity for cross-agent handoff — `{ session_id, task_id, user_id, handed_off_from }` (see [Cross-agent session handoff](#cross-agent-session-handoff)) |
+| `session` | object |  | optional work-session identity for cross-agent handoff — `{ session_id, task_id, task_ref?, user_id, handed_off_from }` (see [Cross-agent session handoff](#cross-agent-session-handoff) and [Work-item correlation](#work-item-correlation)) |
 
 ## 2. Schema Declaration — `schema.json`
 
@@ -93,6 +94,7 @@ Each entry:
 | `access_count` | integer |  | times retrieved — reinforcement signal that resists decay/eviction |
 | `retrieval_strength` | number |  | soft-dampening multiplier applied to `score` **at retrieval** (default `1.0`); decay lowers it and access raises it, **without** mutating the committed `score` (storage ≠ retrieval strength) |
 | `state` | string |  | `active` (default) \| `archived` — archived entries are retained and still `unit_ref`-resolvable, but excluded from default retrieval until restored |
+| `task_ref` | string |  | optional canonical work-item key (`<provider>:<key>`) associated with this entry (see [Work-item correlation](#work-item-correlation)) |
 
 ### Multi-writer state
 
@@ -160,6 +162,29 @@ If another writer read version `2` and tries to overwrite this record, the stale
 A runtime using this profile MUST limit recall and hydration to entries allowed by both the
 default visibility rules (`N ∪ shared` plus `access_list`) and the local host's resolved scope
 (`ResolvedScope`). A receiving host applies its own resolved scope during handoff.
+
+### Work-item correlation
+
+OCF v0.2.1 defines optional, additive carriage for linking committed working state to an external or
+local work item (`WorkItemKey`) without changing session addressing or breaking v0.1/v0.2.0 bundles:
+
+- **Canonical form (`task_ref`).** When present on `manifest.session.task_ref` or
+  `snapshot.entries[].task_ref`, `task_ref` uses the canonical `<provider>:<key>` form (for example
+  `jira:OKDWH-17540`, `local:T-001`, or `github:org/repo#42`) with a non-empty provider without colons
+  or whitespace, a separator colon, and a non-empty non-whitespace key. Omitting `task_ref` leaves
+  existing bundles valid and unchanged.
+- **Qualified identity.** Inside a scoped store, a work item is qualified by the tuple
+  `(collection, resolved_scope, canonical_task_ref)`. `task_ref` is a correlation key, not an
+  access-control override: entries carrying the same `task_ref` in different collections or
+  `ResolvedScope` boundaries remain distinct and still obey namespace and strict boundary-isolation
+  rules.
+- **Edge separation (`part_of` vs `evidenced_by`).** Runtimes that emit relational metadata SHOULD
+  keep Layer 1 structural membership (`part_of`, e.g. an entry belonging to a task or work item)
+  distinct from external evidence pointers (`evidenced_by`, e.g. logs, commits, transcripts, or
+  artifacts). Do not conflate external provenance citations with structural task membership.
+- **Extension preservation.** Consumers MUST preserve `task_ref`, `okf_version`, `work_item_key`, and
+  any other unknown extension keys when rewriting bundles (see
+  [Permissive consumption](#permissive-consumption)).
 
 ## 4. Qualify Log — `qualify.jsonl`
 
@@ -461,6 +486,9 @@ operator's edits to `schema.json` / `snapshot.json` as authoritative on the next
 - **[W3C AI-Agent-Memory-Interop](https://www.w3.org/community/ai-agent-memory-interop/)** — the
   encryption / identity envelope; an OCF bundle is a payload inside it.
 - **Adjacent stack layers** —
-  [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)
-  (*what an organization knows*), [MCP](https://modelcontextprotocol.io) (*what an agent can do*),
+  **OKF v0.3** (`open-knowledge-format @ 527e81aff55992be21507e97004286789126f88c`,
+  `spec_sha256 = a1fcc51be23fce5c1e4e198f0a71af6046a5286503959caa4009311f74fac3f1`; historical
+  catalog reference: [GoogleCloudPlatform/knowledge-catalog/tree/main/okf](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf))
+  (*what an organization knows*; bundles may declare alignment via optional `manifest.okf_version`),
+  [MCP](https://modelcontextprotocol.io) (*what an agent can do*),
   [ARD](https://github.com/ards-project/ard-spec) (*where to find tools*).

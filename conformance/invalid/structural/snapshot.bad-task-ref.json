@@ -1,0 +1,15 @@
+{
+  "budget_tokens": 4096,
+  "token_count": 6,
+  "entries": [
+    {
+      "id": "a",
+      "slot": "decision",
+      "content": "x",
+      "tokens": 6,
+      "score": 0.5,
+      "committed_at": "2026-12-25T00:00:00Z",
+      "task_ref": "not-canonical"
+    }
+  ]
+}
